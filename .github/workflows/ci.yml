@@ -39,3 +39,28 @@ jobs:
           name: moe-lab-offline-demo
           path: frontend/dist/demo.html
           if-no-files-found: error
+      - name: Stage the tested standalone demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          mkdir pages
+          cp dist/demo.html pages/index.html
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: frontend/pages
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, dashboard]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
