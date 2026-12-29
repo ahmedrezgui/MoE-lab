@@ -6,6 +6,7 @@ import recording from '../../reports/story-5k-20k/samples.json';
 import routing from '../../reports/story-5k-20k/routing.json';
 import evaluation from '../../reports/story-5k-20k/evaluation.json';
 import comparison from '../../reports/tinystories-1k-full-validation/full-validation.json';
+import StudyResults from './StudyResults';
 import './demo.css';
 
 const { samples, checkpoint } = recording;
@@ -230,6 +231,7 @@ function Evidence() {
   const { training } = evaluation;
   return (
     <div className="evidence">
+      <StudyResults />
       <section>
         <small>Checkpoint selection</small>
         <h2>More coverage changed the winner</h2>

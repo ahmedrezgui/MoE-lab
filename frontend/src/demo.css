@@ -68,6 +68,8 @@ section { background: white; border: 1px solid var(--edge); border-radius: 18px;
 .router p { color: #bcc9de; font-size: 14px }
 .note { font-size: 14px; margin: 13px 0 32px }
 .evidence { grid-template-columns: 1fr 1fr }
+.bench-controls { margin-top: 1rem; font-size: 14px }
+.bench-controls select { min-width: 4rem }
 .evidence h2 { font-size: 22px; margin-top: 7px }
 .evidence p, details p { margin-top: 9px; font-size: 14px }
 table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; font-variant-numeric: tabular-nums }

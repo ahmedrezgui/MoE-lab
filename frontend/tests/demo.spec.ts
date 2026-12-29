@@ -3,6 +3,9 @@ import { pathToFileURL } from 'node:url';
 import samples from '../../reports/story-5k-20k/samples.json' with { type: 'json' };
 import routing from '../../reports/story-5k-20k/routing.json' with { type: 'json' };
 
+import cpu from '../../reports/inference-cache/cpu.json' with { type: 'json' };
+import cuda from '../../reports/inference-cache/cuda.json' with { type: 'json' };
+
 test.use({ offline: true });
 
 for (const width of [1280, 375]) {
@@ -65,7 +68,7 @@ test('a shared selection survives reload and malformed fragments fall back safel
     route.fulfill({ path: 'dist/demo.html', contentType: 'text/html' }),
   );
   await page.goto(address + '#sample=3&token=2&block=2');
-  await expect(page.getByRole('combobox')).toHaveValue('The little fox');
+  await expect(page.getByRole('combobox', { name: 'Prompt' })).toHaveValue('The little fox');
   await expect(page.getByRole('button', { name: 'Block 2' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -80,4 +83,29 @@ test('a shared selection survives reload and malformed fragments fall back safel
   await page.goto('about:blank');
   await page.goto(address + '#sample=999&token=-1&block=nan');
   await expect(page).toHaveURL(address + '#sample=1&token=5&block=1');
+});
+
+test('benchmark controls show the recorded medians for both devices and batches', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto(pathToFileURL('dist/demo.html').href);
+  await expect(page.getByRole('heading', { name: 'Dense vs MoE at 20,000 steps' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '1.8050', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '1.8037', exact: true }).first()).toBeVisible();
+  const table = page.getByRole('table', { name: 'Cache timing' });
+  for (const [device, report] of Object.entries({ CPU: cpu, CUDA: cuda })) {
+    await page.getByRole('button', { name: device, exact: true }).click();
+    for (const batch of [1, 8]) {
+      await page.getByRole('combobox', { name: 'Batch' }).selectOption(String(batch));
+      for (const c of report.cases.filter((item) => item.batch_size === batch)) {
+        const row = table
+          .getByRole('row')
+          .filter({ hasText: c.prompt_tokens_per_sequence + ' tokens' });
+        await expect(row.getByRole('cell').nth(1)).toHaveText(c.reference.median_ms.toFixed(1));
+        await expect(row.getByRole('cell').nth(2)).toHaveText(c.cached.median_ms.toFixed(1));
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    }
+  }
 });
