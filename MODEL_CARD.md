@@ -1,106 +1,108 @@
-# Current workflow
+# MoE Lab model card
 
-The active model uses `configs/moe.yaml` and `configs/training.yaml`. Serve it with
-`python scripts/serve.py` from `checkpoints/moe/last.pt`. The measurements below
-describe historical checkpoints, not a claim about newly trained weights. Historical
-training controls are recorded in reports; current defaults are set to 20,000 steps.
+MoE Lab is a small decoder-only transformer trained from random initialization
+on synthetic English stories. It supports story continuation, routing inspection
+and experiments with sparse feed-forward layers. It has no instruction tuning,
+factuality evaluation or safety evaluation. Generated text can be inconsistent,
+fabricated or inappropriate.
 
-﻿# MoE Lab: portfolio model card
+## Recorded model
 
-## Purpose and identity
-
-This is a small decoder-only language model trained from random initialization to explore mixture-of-experts routing. Its intended use is local architecture exploration, reproducible experiments, and a portfolio demonstration. It continues text; it is not a chat assistant or instruction-tuned model.
-
-The demo selects **coefficient 0.1, training seed 42, final step 200** from the recorded ablation. Seed 42 is the first declared seed, not the seed with the lowest confirmation loss. No new training or checkpoint selection was performed for the UI.
-
-- Local checkpoint: `checkpoints/balance-ablation-1k/coef-0.1-seed-42/last.pt`
-- SHA-256: `39b93d9e7b23bf2cf8eef8fa7e6d85fa02d6ab18e67494c9bb097e521916f103`
-- Weights are not bundled in Git. The local checkpoint and its adjacent `tokenizer.json` are required, or reproduce training below.
-- Implementation: from-scratch attention, tokenizer, routing, model and training code using PyTorch primitives. React/Vite is the presentation layer, backed by FastAPI; no hosted LLM API or downloaded pretrained model is used.
-
-## Architecture and training
+The [offline demo](README.md#try-the-recorded-demo) uses the final checkpoint
+at step **20,000**, training seed 42. The live launcher serves the local
+`checkpoints/moe/last.pt`, which may change after retraining. The [recorded
+run](reports/story-5k-20k/evaluation.json) contains both checkpoint fingerprints,
+the resolved configs, data hashes, environment and validation history.
 
 | Property | Value |
 | --- | --- |
-| Layers / residual width | 2 / 128 |
-| Query heads / key-value heads | 4 / 2 (GQA) |
-| Position encoding / normalization | RoPE / RMSNorm |
-| Feed-forward block | SwiGLU, four experts per layer, top-2 routing |
-| Hidden width per expert | 341 |
-| Total / estimated active parameters | 1,213,056 / 689,280 |
-| Vocabulary / context | 512 byte-BPE entries including EOS 511 / 128 tokens |
-| Input/output embeddings | Tied |
-| Balancing coefficient | 0.1 |
-| Optimizer / training precision | AdamW / bf16 autocast, fp32 weights |
-| Steps / processed targets | 200 / 204,800 |
-| Microbatch / accumulation | 2 / 4 |
-| Training seed | 42 |
+| Final checkpoint SHA-256 | `cc1334b2e70992419b3648665e3107533b55636e12dda1e9ca6876f94bff5409` |
+| Total / estimated active parameters per token | 1,213,056 / 689,280 |
+| Decoder | 2 blocks, width 128, RMSNorm, rotary positions, 4 query heads, 2 key/value heads |
+| Experts | 4 independent SwiGLU networks per block, hidden width 341, top-2 routing, no token dropping |
+| Embeddings | Tied input and output weights, 512 byte-level BPE entries including EOS 511 |
+| Context | 128 tokens, sliding window during generation |
+| Optimization | AdamW, peak learning rate 0.001, 10 warmup steps, BF16 autocast, FP32 weights |
+| Batch | 2 sequences × 128 targets × 4 accumulation steps per update |
+| Training | 20,000 updates, 20,480,000 prediction targets sampled with replacement, balancing coefficient 0.1 |
 
-Training data are the first 1,000 training stories of pinned TinyStories revision `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64`. BPE fitting uses only a bounded 65,536-byte training prefix. Documents undergo declared normalization/exact deduplication and receive EOS boundaries without an attention barrier. The prepared training stream has 412,068 tokens; random block sampling with replacement means 204,800 processed targets are not a complete pass through all training data.
+The active parameter count estimates participating weights. It does not measure
+FLOPs or latency. The implementation dispatches tokens with a Python loop over
+experts. Training took **54.7 minutes** on one GeForce RTX 3050 Ti Laptop GPU
+at about 6,235 targets/s including validation, logging and checkpoint writes.
+The 45.17 MiB peak allocation covers the PyTorch allocator only.
 
-The source card declares CDLA-Sharing-1.0. Keep the original card/license notice with downloaded artifacts. See [dataset provenance and preparation](reports/tinystories-1k-200/README.md) for the source and transformations. This card does not assign a new license to the dataset or model weights.
+## Data
 
-## Measured evidence
+The [source manifest](reports/story-5k-2k/source-manifest.json) records the pinned
+TinyStories revision `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64` and the source
+card's CDLA-Sharing-1.0 notice. Retain the notice and source card with downloads.
+The corpus and weights are excluded from Git.
 
-The selected seed-42 checkpoint has full development CE **3.9377** and confirmation CE **3.8954**, under the same segmented full-stream policy but different stories. Development uses the first 100 validation stories; confirmation uses the next 200, checked for normalized exact overlaps against training/development and against each other. Near-duplicates are not excluded.
+The run reused the [prepared 5k corpus](reports/story-5k-10k/data-metadata.json).
+The training, development and tokenizer hashes match the 20,000-step record.
+The first 5,000 training stories and 100 validation stories yielded 1,817,852
+and 28,668 tokens respectively. Normalized exact duplicate and overlap checks
+retained all documents. Near-duplicates remain possible, and the source prefixes
+are not random samples.
 
-Across three paired seeds, coefficient 0.1 averaged confirmation CE 3.8849 versus 3.8986 at 0.01. Two seeds favored the candidate, while seed 42 was effectively tied. The candidate was selected on development evidence before confirmation scoring. These small experiments do not establish statistical significance, universal coefficient superiority, or semantic expert specialization. The confirmation stories have now been observed and should not be reused for further tuning while described as untouched.
+BPE fitting used the first 65,536 bytes of the filtered training documents.
+Merges stayed within documents. The packed stream includes one EOS per document
+and allows attention across document boundaries.
 
-- [Dense/MoE experiments](reports/tinystories-1k-200/README.md)
-- [Full-stream evaluation policy](reports/tinystories-1k-full-validation/README.md)
-- [Balancing-coefficient ablation](reports/balance-ablation-1k/README.md)
-- [Reserved-story confirmation](reports/balance-confirmation/README.md)
+## Checkpoint selection
 
-## Actual generation quality
+During training a fixed sample of 1,024 targets determined which snapshot to
+save as `best.pt`. The default launcher always serves `last.pt`. The
+[run evaluator](scripts/evaluate_run.py) scored both saved checkpoints on the
+complete development stream without additional training.
 
-All six outputs from three fixed prompts, each decoded greedily and with temperature 0.8, are preserved in [demo-samples.json](reports/demo-samples.json). They use the selected checkpoint, CPU fp32, a 64-new-token cap, top-k 40, top-p 0.95 and sampling seed 42. No output was discarded or selected for fluency. Greedy decoding ignores top-k/top-p. GPU output can differ from CPU output; recorded hashes identify the exact weights.
+| Checkpoint | Update | Sampled CE | Full CE | Full perplexity |
+| --- | ---: | ---: | ---: | ---: |
+| Lowest sampled CE | 14,750 | **1.8653** | 1.8145 | 6.1378 |
+| Final | 20,000 | 1.8880 | **1.8037** | **6.0722** |
 
-Representative greedy output begins:
+The [sampled evaluation](src/moelab/evals/perplexity.py) draws eight 128-token
+blocks with seed 123. The [full evaluation](src/moelab/evals/full_stream.py)
+scores each target from position 1 to 28,667 once. It resets context every 128
+tokens, includes the 123-target tail and counts EOS and cross-document transitions.
+Both use FP32 and exclude the auxiliary balancing term. The full score divides
+total negative log likelihood by the number of targets, then exponentiates CE
+for perplexity.
 
-> The little fox car car car car car car car car car car car car car car car car car car car car car
+The ranking changed with coverage and block alignment. This is one seed on
+previously inspected development data. Only two checkpoints received full
+scoring, so the experiment cannot identify the best step across the entire run.
 
-This repetition is a real limitation of the trained model, not a polished story. Stochastic outputs also contain broken words and weak coherence. All six recorded samples reached the token cap rather than predicting EOS. Loss reduction and correct EOS support do not guarantee the model has learned useful stopping behavior or fluent generation.
+## Generation and routing
 
-## Local playground
+[All six samples](reports/story-5k-20k/samples.json) use the same three prompts
+with greedy decoding and temperature 0.8 sampling. The sampled runs use top-k 40,
+top-p 0.95 and sampling seed 42. CPU generation stops at EOS or 64 new tokens.
+Five outputs hit the cap, sometimes mid-word. The sampled fox story illustrates
+how quickly the subject can drift.
 
-Use the Vite/React workspace and FastAPI backend described in the
-[README](README.md#interactive-local-playground). Select the checkpoint explicitly
-with `MOELAB_CHECKPOINT`; restart the API after changing it. The matching tokenizer
-must be adjacent to the checkpoint. `MOELAB_DEVICE=auto` uses CUDA when available.
+> The little fox was very scared. He thanked the kind poison clapping, and the fish came out.
 
-The workspace supports text continuation and real prompt-only routing inspection.
-Archived comparison charts are separate from the currently loaded checkpoint.
-The API and frontend bind to loopback for local use. There is no KV cache or
-streaming. Reproducible seeded samples remain available through `demo_samples.py`;
-the browser generation API does not currently expose a sampling seed.
+The [routing traces](reports/story-5k-20k/routing.json) record original token IDs,
+router probabilities, selected experts, normalized weights and counts.
+The capture hook observes logits on the generation forward passes and computes
+top-k from them. It keeps the first pass for each position. A sampled token has a
+routing row only once it becomes an input. Re-inspecting decoded text can change
+token boundaries. Assignment frequency alone cannot establish specialization.
 
-## Reproduce the checkpoint and samples
+## Related experiments
 
-Prepare the pinned corpus using the commands in the recorded 1k-story experiment, then train a fresh run:
+- [Dense vs sparse](reports/tinystories-1k-full-validation/README.md) compared
+  three paired seeds after 200 steps. Dense had lower CE in every pair.
+- The [balancing sweep](reports/balance-ablation-1k/README.md) led to a
+  [confirmation on 200 reserved stories](reports/balance-confirmation/README.md).
+  Coefficient 0.1 had a modest mean advantage over 0.01. These stories have
+  since been inspected. The study evaluated earlier 200-step checkpoints.
+- Earlier [2,000-step](reports/story-5k-2k/README.md) and
+  [10,000-step](reports/story-5k-10k/full-validation.json) runs used separate
+  training schedules. Their scores are independent runs, not points along the
+  current training curve.
 
-```powershell
-.venv/Scripts/python scripts/train.py --config configs/training.yaml --model configs/moe.yaml --data-dir data/tinystories-1k-eos --device cuda --output-dir checkpoints/portfolio --max-steps 200
-$env:MOELAB_CHECKPOINT = 'checkpoints/portfolio/last.pt'
-$env:MOELAB_DEVICE = 'cuda'
-.venv/Scripts/python -m uvicorn moelab.serving.api:app --host 127.0.0.1 --port 8000
-.venv/Scripts/python scripts/demo_samples.py --checkpoint checkpoints/portfolio/last.pt --device cpu --output reports/my-demo-samples.json
-```
-
-Fresh GPU training is not guaranteed to recreate bit-identical weights or files. The sampling seed is separate from the training seed. Samples are repeatable for a fixed checkpoint/device/runtime; use the stored checkpoint hash to identify the exact artifact. Sample export refuses to overwrite an existing file.
-
-## Limits and suitable portfolio claims
-
-Suitable claim: implemented and tested an educational MoE language model, controlled parameter budgets and paired experiments, audited expert traffic, confirmed a candidate on reserved data, and built a local interactive inference demo with traceable weights and settings.
-
-Unsupported claim: a fluent assistant, factual knowledge system, competitive pretrained LLM, proof that MoE is faster/better than dense, or a generally optimal balancing coefficient. Generated text can be incoherent, fabricated or undesirable; there has been no factuality, safety or instruction-following evaluation. The source is synthetic English stories, not representative multilingual or domain data. Outputs are for inspection, not decision-making.
-
-
-## Larger training candidate (2026-10-16)
-
-A separate candidate keeps this architecture, coefficient 0.1, seed 42 and byte-identical tokenizer/development stream, while increasing training to 5,000 stories and 2,000 fresh optimizer updates. Its SHA-256 is `a0aa2ab93c9628b75ddd81fc91dcba80b0cf8cb7f39686828628035c15b2b10b`; weights are local at `checkpoints/story-5k-2k/last.pt`. The original default checkpoint and original samples above remain unchanged.
-
-Full CPU fp32 development CE improved from 3.937743 to 2.198544 (perplexity 51.3027 to 9.0119), scoring the same 28,667 targets. The local training loop took 237.11 seconds, with 45.17 MiB peak allocated and 50.00 MiB peak reserved PyTorch memory. These are allocator figures, not total GPU usage. The idle original UI and concurrent test execution limit runtime comparisons.
-
-The [full experiment report](reports/story-5k-2k/README.md) contains commands, controls, fingerprints, early/late routing and every [before](reports/story-5k-2k/samples-before.json)/[after](reports/story-5k-2k/samples-after.json) output. Recognizable phrases improve, but repetitions, inconsistent pronouns and incoherence remain; all six outputs still reach the cap without EOS. Both corpus size and training horizon change, so their separate contributions are unknown. This is one seed on an inspected development set, with no new confirmation/test-set claim.
-
-Select `checkpoints/story-5k-2k/last.pt` using `MOELAB_CHECKPOINT` and launch the API and frontend as described in the README. The candidate is an educational improvement, not a fluent assistant.
+Follow the [training guide](TRAINING.md) to prepare the corpus, train, score
+and export a new recording. Fresh GPU runs may produce different weights.

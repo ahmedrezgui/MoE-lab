@@ -1,0 +1,124 @@
+# Train, evaluate and serve MoE Lab
+
+The [offline demo](README.md#try-the-recorded-demo) runs independently of these steps.
+The live dashboard and CLI use the final checkpoint at `checkpoints/moe/last.pt`
+and the matching `tokenizer.json`. Git excludes the corpus and weights.
+
+## Prepare a fresh environment
+
+Run commands from the repository root. These examples use PowerShell and Python
+3.11 or newer. For a Unix shell, replace `.venv/Scripts/python` with `.venv/bin/python`.
+Install a PyTorch build appropriate for your hardware in this environment before
+the editable install if you need a specific CUDA build.
+
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev,serve]"
+```
+
+Skip preparation if you already have the matching token files. The download and
+preparation commands expect new output directories. The downloader pins a
+[TinyStories revision](reports/story-5k-2k/source-manifest.json). Keep the source
+card and license notice with downloaded artifacts.
+
+```powershell
+.venv/Scripts/python scripts/download_data.py --output data/raw/tinystories-5k --train-documents 5000 --val-documents 100
+.venv/Scripts/python scripts/prepare_documents.py --train-input data/raw/tinystories-5k/train.jsonl --val-input data/raw/tinystories-5k/val.jsonl --output data/tinystories-5k-eos --block-size 128 --vocab-size 512 --tokenizer-training-bytes 65536 --add-eos
+```
+
+## Train or resume
+
+[moe.yaml](configs/moe.yaml) defines the model. [training.yaml](configs/training.yaml)
+sets a 20,000-update horizon, BF16, seed 42, learning rate 0.001, microbatch size
+2 and four accumulation steps. The default device is CUDA. For CPU training set
+`precision: fp32` in the training config and add `--device cpu` to the training command.
+
+Stop the API before training. For a first run use the following command.
+
+```powershell
+.venv/Scripts/python scripts/train.py
+```
+
+- To start over, edit `max_steps` if needed and use `scripts/train.py --restart`.
+  This moves the existing canonical run under `checkpoints/archive/` before
+  initializing fresh weights and a new learning rate schedule.
+- To continue an interruption with unchanged configuration and data, use
+  `scripts/train.py --resume checkpoints/moe/last.pt`.
+- Updates sample blocks with replacement. The terminal prints loss, speed and
+  estimated time every 25 updates. The training objective includes a balancing
+  term. Validation measures cross-entropy alone on a fixed sample every 250 updates.
+- The run directory holds `metrics.jsonl`, `run_summary.json`, `tokenizer.json`,
+  `last.pt` and `best.pt`. The lowest sampled validation loss determines `best.pt`.
+
+## Evaluate and record
+
+After a complete run, score both checkpoints on CPU, generate one continuation,
+then export all three prompts under both decoding strategies. Choose fresh output
+paths. The commands preserve the committed recordings.
+
+```powershell
+.venv/Scripts/python scripts/evaluate_run.py --output reports/my-run/evaluation.json
+.venv/Scripts/python scripts/generate.py --prompt "The little fox" --device cpu
+.venv/Scripts/python scripts/demo_samples.py --output reports/my-run/samples.json --traces reports/my-run/routing.json
+```
+
+The evaluator checks the training summary against the checkpoint metadata,
+metrics, validation bytes and tokenizer. It scores every development target once,
+including the short tail. The exporter defaults to CPU, seed 42, greedy and
+temperature 0.8, and 64 new tokens. Omit `--traces` to export only samples.
+A fresh training run can produce different weights. Compare hashes and settings
+before attributing a difference to decoding.
+
+## Run live inference
+
+Start the API in the first terminal.
+
+```powershell
+.venv/Scripts/python scripts/serve.py
+```
+
+The launcher selects the canonical final checkpoint even if an old
+`MOELAB_CHECKPOINT` variable is set. It uses CUDA when available. Set
+`$env:MOELAB_DEVICE = 'cpu'` before launch to force CPU. The process loads weights
+once. Restart it and refresh the browser after retraining.
+
+In a second terminal with Node.js 22 installed, start the dashboard.
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the dashboard](http://127.0.0.1:5173) or [the API docs](http://127.0.0.1:8000/docs).
+The playground requests `trace_routing: true` on `POST /generate`. The optional
+trace captures each token on its first forward pass. The final sampled token
+has no row because the model never consumes it. Plain generation omits routing
+by default. `POST /inspect` performs a separate forward pass over re-tokenized
+text. The tokenization and routing may differ.
+
+The Experiments tab refreshes local training metrics every five seconds. The
+chart retains all validation points and subsamples training points. The archived
+200-step experiment below it uses a separate protocol. Historical reports may
+refer to retired configs or older commands.
+
+## Run checks
+
+From the repository root, use the installed Python environment.
+
+```powershell
+.venv/Scripts/python -m pytest
+.venv/Scripts/python -m ruff check .
+.venv/Scripts/python -m ruff format --check .
+```
+
+In the frontend directory with dependencies installed, build both entry points
+before running the offline browser tests.
+
+```powershell
+cd frontend
+npm run lint
+npm run build
+npx playwright install --only-shell chromium
+npm test
+```
