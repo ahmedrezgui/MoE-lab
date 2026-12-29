@@ -1,4 +1,6 @@
 import json
+import runpy
+import sys
 
 import pytest
 import torch
@@ -87,3 +89,31 @@ def test_tokenizer_with_same_size_but_different_bytes_is_rejected(engine):
     tokenizer.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="fingerprint"):
         DemoModel(checkpoint)
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_generation_cli_cache_flag(engine, monkeypatch, cached):
+    import moelab.inference.generate as sampler
+
+    argv = [
+        "scripts/generate.py",
+        "--checkpoint",
+        engine.info["checkpoint"],
+        "--prompt",
+        "Hi",
+        "--max-new-tokens",
+        "2",
+    ]
+    if cached:
+        argv.append("--use-cache")
+    monkeypatch.setattr(sys, "argv", argv)
+    observed = []
+    generate = sampler.generate
+
+    def record(*args, **kwargs):
+        observed.append(kwargs["use_cache"])
+        return generate(*args, **kwargs)
+
+    monkeypatch.setattr(sampler, "generate", record)
+    runpy.run_path(argv[0], run_name="__main__")
+    assert observed == [cached]

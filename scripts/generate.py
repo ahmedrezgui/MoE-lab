@@ -16,6 +16,7 @@ if __name__ == "__main__":
     p.add_argument("--max-new-tokens", type=int, default=100)
     p.add_argument("--temperature", type=float, default=0.8)
     p.add_argument("--top-k", type=int, default=40)
+    p.add_argument("--use-cache", action="store_true", help="Reuse keys and values during decoding")
     p.add_argument("--device", default="cpu")
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args()
