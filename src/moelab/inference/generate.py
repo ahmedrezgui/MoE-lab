@@ -1,4 +1,4 @@
-"""Uncached autoregressive reference sampler with a sliding context window."""
+"""Autoregressive sampling with optional request-local KV caching."""
 
 import torch
 
@@ -14,11 +14,14 @@ def generate(
     *,
     eos_token_id=None,
     generator=None,
+    use_cache=False,
 ):
     """Include sampled EOS in results; pad finished batch rows with EOS.
 
     Only newly generated EOS stops a row. Prompt EOS tokens remain valid context.
     Without an EOS ID, preserve fixed-length generation behavior.
+    With caching, prefill once then consume single tokens until the window
+    slides. Recompute shifted windows to preserve the reference context.
     """
     if max_new_tokens < 0 or temperature < 0:
         raise ValueError("max_new_tokens and temperature must be nonnegative")
@@ -36,8 +39,20 @@ def generate(
     was_training = model.training
     model.eval()
     try:
-        for _ in range(max_new_tokens):
-            logits, _ = model(idx[:, -model.cfg.max_seq_len :])
+        context = model.cfg.max_seq_len
+        cache = (
+            model.new_cache()
+            if use_cache and idx.size(1) < context and max_new_tokens > 1
+            else None
+        )
+        for step in range(max_new_tokens):
+            if cache is not None and idx.size(1) <= context:
+                logits, _ = model(idx if step == 0 else idx[:, -1:], cache=cache)
+            else:
+                # Evicting just the oldest KV would leak that token's influence
+                # through the retained higher-layer representations.
+                cache = None
+                logits, _ = model(idx[:, -context:])
             scores = logits[:, -1].float()
             if temperature == 0:
                 token = scores.argmax(dim=-1, keepdim=True)

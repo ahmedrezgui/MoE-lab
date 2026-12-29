@@ -8,6 +8,7 @@ from torch.nn import functional as F
 
 from moelab.config import ModelConfig
 from moelab.model.attention import Attention
+from moelab.model.cache import LayerKVCache
 from moelab.model.moe import MoELayer, SwiGLU
 
 
@@ -34,8 +35,8 @@ class Block(nn.Module):
             else SwiGLU(cfg.d_model, hidden_dim=cfg.effective_ffn_hidden_dim)
         )
 
-    def forward(self, x):
-        x = x + self.attn(self.attn_norm(x))
+    def forward(self, x, cache=None):
+        x = x + self.attn(self.attn_norm(x), cache)
         h = self.ffn_norm(x)
         if isinstance(self.ffn, MoELayer):
             h, aux = self.ffn(h)
@@ -61,13 +62,21 @@ class Transformer(nn.Module):
         if isinstance(module, (nn.Linear, nn.Embedding)):
             nn.init.normal_(module.weight, std=0.02)
 
-    def forward(self, idx, targets=None):
+    def new_cache(self) -> list[LayerKVCache]:
+        return [LayerKVCache(self.cfg.max_seq_len) for _ in self.blocks]
+
+    def forward(self, idx, targets=None, *, cache: list[LayerKVCache] | None = None):
+        if cache is not None:
+            if self.training or targets is not None or torch.is_grad_enabled():
+                raise ValueError("KV caching requires evaluation mode without gradients or targets")
+            if len(cache) != len(self.blocks) or any(c.length != cache[0].length for c in cache):
+                raise ValueError("Expected one synchronized KV cache per layer")
         if idx.ndim != 2 or not 1 <= idx.size(1) <= self.cfg.max_seq_len:
             raise ValueError("Expected [batch, sequence] within configured context length")
         x = self.embedding(idx)
         aux = x.new_zeros(())
-        for block in self.blocks:
-            x, block_aux = block(x)
+        for index, block in enumerate(self.blocks):
+            x, block_aux = block(x, cache[index] if cache is not None else None)
             aux = aux + block_aux
         logits = F.linear(self.norm(x), self.embedding.weight)
         loss = None

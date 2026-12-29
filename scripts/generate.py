@@ -33,5 +33,6 @@ if __name__ == "__main__":
         args.temperature,
         args.top_k,
         eos_token_id=tokenizer.eos_token_id,
+        use_cache=args.use_cache,
     )
     print(tokenizer.decode(result[0].tolist()))

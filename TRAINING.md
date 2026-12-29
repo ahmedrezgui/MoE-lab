@@ -102,6 +102,28 @@ chart retains all validation points and subsamples training points. The archived
 200-step experiment below it uses a separate protocol. Historical reports may
 refer to retired configs or older commands.
 
+## KV cache
+
+The playground enables key/value caching by default. Toggle it in the input panel
+to compare with full recomputation. The API and CLI remain opt-in for backwards
+compatibility. Send `"use_cache": true` to `POST /generate`, or run the CLI.
+
+```sh
+python scripts/generate.py --prompt "The little fox" --temperature 0 --use-cache
+```
+
+Each request allocates one bounded buffer per layer for the two KV heads.
+The first pass fills the prompt. Later passes use the correct rotary position
+and project only the newest token. Each new query attends to all stored keys.
+At FP32 the two layers use 128 KiB per sequence for KV storage alone.
+
+Once the context slides, the sampler discards the cache and recomputes the
+latest 128 tokens on every remaining step. Simply dropping the oldest key and
+value would retain that token's influence in deeper layers, changing the
+reference model. A full prompt or a one-token request skips allocation.
+Floating-point kernels can differ across shapes, so exact sampling equality
+is not guaranteed for every runtime and prompt.
+
 ## Run checks
 
 From the repository root, use the installed Python environment.

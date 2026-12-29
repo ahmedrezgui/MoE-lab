@@ -42,6 +42,7 @@ LATENCY = Histogram("moelab_request_seconds", "End-to-end request latency")
 
 
 class GenerateRequest(BaseModel):
+    use_cache: bool = False
     trace_routing: bool = False
     prompt: str = Field(min_length=1, max_length=4096)
     max_new_tokens: int = Field(default=128, ge=1, le=1024)
@@ -84,6 +85,7 @@ def generate(req: GenerateRequest):
             req.top_k,
             req.top_p,
             eos_token_id=tokenizer.eos_token_id,
+            use_cache=req.use_cache,
         )
     generated_tokens = result.size(1) - len(ids)
     stopped_on_eos = (

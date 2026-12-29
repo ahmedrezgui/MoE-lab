@@ -98,6 +98,20 @@ def test_real_prompt_routing(tmp_path, monkeypatch, top_k):
             assert len(layer["selected"]) == len(ids)
             assert sum(layer["counts"]) == len(ids) * top_k
             assert layer["probabilities"][:31] == prompt_layers[layer["layer"]]["probabilities"]
+        cached = client.post(
+            "/generate",
+            json={
+                "prompt": "a" * 31,
+                "max_new_tokens": 5,
+                "temperature": 0,
+                "trace_routing": True,
+                "use_cache": True,
+            },
+        ).json()
+        assert cached["text"] == response.json()["text"]
+        assert cached["routing"]["tokens"] == trace["tokens"]
+        for a, b in zip(cached["routing"]["layers"], trace["layers"], strict=True):
+            assert a["selected"] == b["selected"]
         # Hooks must not leak into generation or later requests.
         if top_k:
             assert not app.state.model.blocks[0].ffn.router._forward_hooks

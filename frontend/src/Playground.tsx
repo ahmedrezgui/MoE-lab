@@ -18,6 +18,7 @@ export default function Playground({
   const [temp, setTemp] = useState(0.8);
   const [topK, setTopK] = useState(40);
   const [topP, setTopP] = useState(0.95);
+  const [useCache, setUseCache] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Generation | null>(null);
@@ -36,6 +37,7 @@ export default function Playground({
         top_k: topK || null,
         top_p: topP,
         trace_routing: true,
+        use_cache: useCache,
       });
       setResult(output);
       setElapsed((performance.now() - start) / 1000);
@@ -106,6 +108,16 @@ export default function Playground({
               />
             </label>
           </div>
+          <label className="field-label">
+            KV cache
+            <select
+              value={useCache ? 'on' : 'off'}
+              onChange={(e) => setUseCache(e.target.value === 'on')}
+            >
+              <option value="on">Reuse keys and values until the context slides</option>
+              <option value="off">Recompute every forward pass</option>
+            </select>
+          </label>
           <details>
             <summary>Sampling settings</summary>
             <p>
