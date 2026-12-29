@@ -1,5 +1,38 @@
 # Dense vs MoE at 20,000 updates
 
+## Results
+
+**The final checkpoints were effectively tied.** On 28,667 development
+targets, the MoE scored 0.00128 nats per target lower than dense. Choosing
+each model by its lowest sampled validation loss reversed that ordering.
+There is no evidence of a robust architecture advantage from this pair.
+
+| Selection | Model | Step | Sampled CE | Full CE | Full perplexity |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Final (primary) | Dense | 20,000 | 1.9011 | 1.80501 | 6.0800 |
+| Final (primary) | MoE | 20,000 | 1.8880 | 1.80373 | 6.0722 |
+| Lowest sampled CE | Dense | 19,250 | 1.8809 | 1.79778 | 6.0362 |
+| Lowest sampled CE | MoE | 14,750 | 1.8653 | 1.81446 | 6.1378 |
+
+The [dense record](dense.json) and [MoE record](../story-5k-20k/evaluation.json)
+contain the validation curves, data and checkpoint fingerprints, summed losses
+and timing scopes. Both used the same 1,024-target validation sample every
+250 updates. The alternative selection rule compares two different steps and
+is a sensitivity check. It was not used to choose the primary result.
+
+The training loops took 26.4 minutes for dense and 54.7 minutes for MoE on the
+same RTX 3050 Ti Laptop GPU. Peak allocated PyTorch memory was 34.98 and 45.17
+MiB respectively. These were separate sessions with different background loads,
+including development and testing during the dense run. The timings include
+evaluation and checkpoint writes. They illustrate the cost of this implementation
+and are unsuitable for inferring a general speed ratio.
+
+The [earlier 200-step comparison](../tinystories-1k-full-validation/README.md)
+favored dense across three seeds. The training corpus, schedule and MoE balancing
+coefficient changed between studies, so the difference cannot be attributed to
+duration alone. Repeating this longer protocol across multiple seeds would
+measure variability.
+
 ## Protocol
 
 **Primary endpoint** is full-development cross-entropy in nats on the final

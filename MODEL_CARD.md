@@ -91,6 +91,16 @@ top-k from them. It keeps the first pass for each position. A sampled token has 
 routing row only once it becomes an input. Re-inspecting decoded text can change
 token boundaries. Assignment frequency alone cannot establish specialization.
 
+## Matched dense baseline
+
+The [20,000-step comparison](reports/matched-20k/README.md) holds training
+targets, seed, backbone, tokenization and optimization settings fixed. The
+dense model uses a single width-683 SwiGLU block in each layer. The 256-weight
+gap between active estimates is 0.037%. Total capacity and executed operations
+differ. At the final step, full CE was 1.80501 dense and 1.80373 MoE. Under
+sampled-best selection, full CE was 1.79778 dense and 1.81446 MoE. This single
+seed does not establish a reliable ranking.
+
 ## Related experiments
 
 - [Dense vs sparse](reports/tinystories-1k-full-validation/README.md) compared

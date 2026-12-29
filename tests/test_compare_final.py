@@ -43,3 +43,16 @@ def test_reject_incompatible_runs(pair, section, field, value):
     root[section][field] = value
     with pytest.raises(ValueError):
         compare_final(dense, moe)
+
+
+def test_recorded_pair_matches_protocol_and_selection_sensitivity():
+    dense = json.loads(Path("reports/matched-20k/dense.json").read_text())
+    moe = json.loads(Path("reports/story-5k-20k/evaluation.json").read_text())
+    pair = compare_final(dense, moe)
+    assert pair["steps"] == 20_000 and pair["seed"] == 42
+    assert pair["ce_moe_minus_dense"] == pytest.approx(-0.0012823126082950331)
+    assert dense["full_stream"]["best"]["val_ce"] < moe["full_stream"]["best"]["val_ce"]
+    for report in (dense, moe):
+        assert report["training"]["session_training_tokens"] == pair["training_targets_per_run"]
+        assert report["training"]["start_step"] == 0
+        assert len(report["validation_curve"]) == 81

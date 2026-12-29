@@ -6,10 +6,10 @@ outputs, and check the experiments behind the model.
 
 [Open the interactive demo](https://moe-lab.woodsyhoopoe3.chatgpt.site) · [Model card](MODEL_CARD.md) · [Train and serve](TRAINING.md) · [Routing code](src/moelab/model/moe.py)
 
-**Which checkpoint performed best?** A fixed
-sample favored step 14,750. Scoring all 28,667 development targets reversed the
-ranking. The final checkpoint at step 20,000 achieved **1.8037 cross-entropy
-and 6.07 perplexity**. [Compare both checkpoints](MODEL_CARD.md#checkpoint-selection).
+**Did sparse routing beat a matched dense model?** After 20,000 updates the
+final checkpoints were nearly tied at **1.8037 CE for MoE vs 1.8050 for dense**.
+Selecting checkpoints by sampled validation loss reversed the ranking.
+[Inspect the comparison](reports/matched-20k/README.md).
 
 [![Recorded generation showing the token “little” routed to experts 0 and 1 with weights of 22.3% and 77.7%](assets/routing-demo.png)](https://moe-lab.woodsyhoopoe3.chatgpt.site)
 
@@ -43,12 +43,13 @@ Each row is a separate comparison.
 
 | Question | Finding | Evidence |
 | --- | --- | --- |
-| Did sparse routing outperform dense at a similar active parameter count? | **Dense won all three paired seeds.** Mean full-development CE was 3.8301 dense vs 3.9415 MoE after 200 steps on 1,000 stories. Active counts differed by 0.037%. | [Paired results](reports/tinystories-1k-full-validation/README.md) |
+| How close were the longer runs? | With the same 20.48 million training targets, MoE finished 0.00128 nats lower. Dense finished training in 26.4 minutes vs 54.7 for MoE in separate laptop sessions. | [20,000-step comparison](reports/matched-20k/README.md) |
+| What happened at a smaller budget? | **Dense won all three paired seeds.** Mean full-development CE was 3.8301 dense vs 3.9415 MoE after 200 steps on 1,000 stories. Active counts differed by 0.037%. | [Paired results](reports/tinystories-1k-full-validation/README.md) |
 | Did a stronger balancing penalty help? | On 200 reserved stories, coefficient 0.1 reduced mean CE by 0.0137 against 0.01. Two seeds improved and one effectively tied. | [Ablation](reports/balance-ablation-1k/README.md) · [Confirmation](reports/balance-confirmation/README.md) |
 | Did the longer run produce coherent stories? | The 20,000-step model can form sentences but loses track of characters. Only one of six fixed examples predicted the end token within 64 new tokens. | [All outputs](reports/story-5k-20k/samples.json) · [Evaluation](reports/story-5k-20k/evaluation.json) |
 
-The larger run used 5,000 stories and one seed. There is no matched 20,000-step
-dense run. The short experiment cannot establish which architecture would win at that budget.
+The longer comparison used 5,000 stories and one paired seed. Both the training
+budget and corpus changed between studies. The results describe these runs only.
 
 ## Inside the implementation
 
