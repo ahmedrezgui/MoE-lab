@@ -51,6 +51,14 @@ Each row is a separate comparison.
 The longer comparison used 5,000 stories and one paired seed. Both the training
 budget and corpus changed between studies. The results describe these runs only.
 
+## Inference speed
+
+The [request-local KV cache](src/moelab/model/cache.py) reuses grouped keys and
+values until the 128-token window slides. With one 64-token prompt and 64 new
+tokens, median CPU latency fell from **390 ms to 158 ms (2.48x)**. The same
+workload on the laptop GPU saw a 1.14x speedup. With a 120-token prompt the GPU
+was slower with caching. [See all 12 workloads and raw timings](reports/inference-cache/README.md).
+
 ## Inside the implementation
 
 | Component | What to inspect |

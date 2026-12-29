@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 import torch
 from scripts.benchmark_inference import benchmark_case, summarize
@@ -33,3 +36,30 @@ def test_benchmark_pairs_and_fixed_work():
         assert result[key]["tokens_per_second"] == pytest.approx(10000 / result[key]["median_ms"])
     with pytest.raises(ValueError):
         benchmark_case(model, prompt, new_tokens=5, warmups=0, repeats=2)
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+def test_published_benchmark_records(device):
+    report = json.loads(Path(f"reports/inference-cache/{device}.json").read_text())
+    checkpoint = json.loads(Path("reports/story-5k-20k/evaluation.json").read_text())
+    assert (
+        report["checkpoint"]["checkpoint_sha256"]
+        == checkpoint["full_stream"]["last"]["checkpoint_sha256"]
+    )
+    assert report["checkpoint"]["device"].split(":")[0] == device
+    assert report["protocol"]["repeats_per_mode"] == 20
+    assert len(report["cases"]) == 6
+    assert {(c["batch_size"], c["prompt_tokens_per_sequence"]) for c in report["cases"]} == {
+        (batch, length) for batch in (1, 8) for length in (8, 64, 120)
+    }
+    for case in report["cases"]:
+        assert case["greedy_ids_match"]
+        assert case["incremental_steps"] + case["sliding_recomputations"] == 63
+        assert case["new_tokens_per_sequence"] == 64
+        for key in ("cached", "reference"):
+            times = case[key]["request_ms"]
+            assert len(times) == 20 and min(times) > 0
+            assert summarize(times, 64 * case["batch_size"]) == case[key]
+        assert case["speedup"] == pytest.approx(
+            case["reference"]["median_ms"] / case["cached"]["median_ms"]
+        )
