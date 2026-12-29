@@ -124,6 +124,29 @@ reference model. A full prompt or a one-token request skips allocation.
 Floating-point kernels can differ across shapes, so exact sampling equality
 is not guaranteed for every runtime and prompt.
 
+### Measure generation speed
+
+Use a quiet machine with the trained MoE checkpoint available. The benchmark
+runs one device at a time. Omit the second command on a CPU-only machine.
+
+```sh
+python scripts/benchmark_inference.py --device cpu --output reports/my-run/cpu.json
+python scripts/benchmark_inference.py --device cuda --output reports/my-run/cuda.json
+```
+
+The default matrix uses prompt lengths 8, 64 and 120, batch sizes 1 and 8 and
+64 new tokens per sequence. The 120-token case tests the sliding fallback.
+Each mode gets three warmups and 20 timed requests per case. Paired trials
+alternate order. CUDA synchronizes before and after each timed call.
+
+Times include prompt prefill, generation and any KV allocation. Tokenization,
+checkpoint loading, input transfer, routing inspection, the API and network
+latency are outside the timer. Greedy decoding ignores EOS so every trial does
+the same amount of generation. The report checks token equality, stores every
+latency and gives median, nearest-rank p95, aggregate tokens/s and the ratio
+of uncached to cached medians. A ratio below one indicates a slowdown.
+A short smoke check can use `--lengths 8 --batch-sizes 1 --warmups 1 --repeats 2`.
+
 ## Run checks
 
 From the repository root, use the installed Python environment.
