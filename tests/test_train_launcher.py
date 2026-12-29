@@ -54,3 +54,11 @@ def test_restart_rejects_ambiguous_or_noncanonical_paths(tmp_path, monkeypatch, 
     arguments(monkeypatch, "--restart", *extra)
     with pytest.raises(SystemExit):
         launcher.main()
+
+
+def test_dense_cannot_replace_served_model(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    arguments(monkeypatch, "--model", str(ROOT / "configs/dense.yaml"), "--restart")
+    monkeypatch.setattr(launcher, "train", lambda *a, **kw: pytest.fail("Training must not run"))
+    with pytest.raises(SystemExit):
+        launcher.main()

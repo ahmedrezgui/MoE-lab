@@ -1,6 +1,6 @@
 # Configuration
 
-There is one model configuration: **moe.yaml**.
+The served model uses **moe.yaml**. **dense.yaml** is a [comparison baseline](../reports/matched-20k/README.md) with a separate output directory.
 There is one training configuration: **training.yaml** (currently 20,000 updates).
 
 Edit these files directly. Train with `python scripts/train.py --restart`, then

@@ -28,6 +28,11 @@ def main():
     args = p.parse_args()
     model_cfg = load_model_config(args.model)
     training_cfg = load_training_config(args.config)
+    if (
+        model_cfg.moe is None
+        and Path(args.output_dir).resolve() == Path("checkpoints/moe").resolve()
+    ):
+        p.error("Use a separate --output-dir for a dense baseline, e.g. checkpoints/dense-5k-20k")
     if args.restart:
         if args.resume:
             p.error("Use either --restart or --resume, not both")
