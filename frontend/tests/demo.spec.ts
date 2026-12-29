@@ -16,6 +16,10 @@ for (const width of [1280, 375]) {
     await page.goto(pathToFileURL('dist/demo.html').href);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
+    await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/ahmedrezgui/MoE-lab',
+    );
     const story = page.getByLabel('Select a token');
     for (const [index, sample] of samples.samples.entries()) {
       await page.getByRole('combobox', { name: 'Prompt' }).selectOption(sample.prompt);
@@ -51,3 +55,29 @@ for (const width of [1280, 375]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('a shared selection survives reload and malformed fragments fall back safely', async ({
+  page,
+}) => {
+  const address = 'https://demo.test/';
+  // Serve the production file from memory without opening a network connection.
+  await page.route(address, (route) =>
+    route.fulfill({ path: 'dist/demo.html', contentType: 'text/html' }),
+  );
+  await page.goto(address + '#sample=3&token=2&block=2');
+  await expect(page.getByRole('combobox')).toHaveValue('The little fox');
+  await expect(page.getByRole('button', { name: 'Block 2' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Next token' }).click();
+  await expect(page).toHaveURL(address + '#sample=3&token=3&block=2');
+  await page.reload();
+  await expect(page.getByLabel('Select a token').getByRole('button').nth(2)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.goto('about:blank');
+  await page.goto(address + '#sample=999&token=-1&block=nan');
+  await expect(page).toHaveURL(address + '#sample=1&token=5&block=1');
+});

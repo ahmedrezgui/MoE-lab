@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, GitFork, Layers, Orbit } from 'lucide-react';
+import { ChevronDown, Github, GitFork, Layers, Orbit } from 'lucide-react';
 import type { Routing } from './api';
 import recording from '../../reports/story-5k-20k/samples.json';
 import routing from '../../reports/story-5k-20k/routing.json';
@@ -14,6 +14,13 @@ const temperatures = [...new Set(samples.map((s) => s.settings.temperature))];
 const format = (value: number) => value.toLocaleString('en-US');
 const percent = (value: number) => (100 * value).toFixed(1) + '%';
 const visible = (text: string) => text.replaceAll(' ', '␣').replaceAll('\n', '↵');
+
+// Fragment links work on the static site without sending token choices to a server.
+const fragment = new URLSearchParams(window.location.hash.slice(1));
+function initialIndex(key: string, count: number, fallback = 0) {
+  const index = Number(fragment.get(key)) - 1;
+  return Number.isInteger(index) && index >= 0 && index < count ? index : fallback;
+}
 
 function Wires({ gates }: { gates: number[] }) {
   return (
@@ -32,8 +39,17 @@ function Wires({ gates }: { gates: number[] }) {
   );
 }
 
-function Router({ trace, position }: { trace: Routing; position: number }) {
-  const [block, setBlock] = useState(0);
+function Router({
+  trace,
+  position,
+  block,
+  setBlock,
+}: {
+  trace: Routing;
+  position: number;
+  block: number;
+  setBlock: (block: number) => void;
+}) {
   const data = trace.layers[block];
   const token = trace.tokens[position];
   const probs = data.probabilities[position];
@@ -86,10 +102,19 @@ function Router({ trace, position }: { trace: Routing; position: number }) {
 }
 
 function Explorer() {
-  const [index, setIndex] = useState(0);
-  const [position, setPosition] = useState(samples[0].prompt_tokens + 2);
+  const [index, setIndex] = useState(() => initialIndex('sample', samples.length));
   const sample = samples[index];
   const trace = routing.traces[index];
+  const [position, setPosition] = useState(() =>
+    initialIndex('token', trace.tokens.length, sample.prompt_tokens + 2),
+  );
+  const [block, setBlock] = useState(() => initialIndex('block', trace.layers.length));
+  useEffect(() => {
+    // A downloaded HTML file needs no URL state.
+    if (window.location.protocol === 'file:') return;
+    const hash = `#sample=${index + 1}&token=${position + 1}&block=${block + 1}`;
+    window.history.replaceState(null, '', hash);
+  }, [index, position, block]);
   const temperature = sample.settings.temperature;
 
   function choose(prompt: string, temp: number) {
@@ -103,11 +128,14 @@ function Explorer() {
       <div className="controls row">
         <label>
           Prompt
-          <select value={sample.prompt} onChange={(e) => choose(e.target.value, temperature)}>
-            {prompts.map((prompt) => (
-              <option key={prompt}>{prompt}</option>
-            ))}
-          </select>
+          <span className="prompt-picker">
+            <select value={sample.prompt} onChange={(e) => choose(e.target.value, temperature)}>
+              {prompts.map((prompt) => (
+                <option key={prompt}>{prompt}</option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden />
+          </span>
         </label>
         <div className="tabs">
           {temperatures.map((temp) => (
@@ -144,8 +172,10 @@ function Explorer() {
                   if (shift && trace.tokens[i + shift]) {
                     event.preventDefault();
                     setPosition(i + shift);
-                    const sibling = shift > 0 ? event.currentTarget.nextElementSibling
-                                              : event.currentTarget.previousElementSibling;
+                    const sibling =
+                      shift > 0
+                        ? event.currentTarget.nextElementSibling
+                        : event.currentTarget.previousElementSibling;
                     if (sibling instanceof HTMLElement) sibling.focus();
                   }
                 }}
@@ -173,19 +203,19 @@ function Explorer() {
                 disabled={!position}
                 onClick={() => setPosition(position - 1)}
               >
-                <ArrowLeft size={17} />
+                Previous
               </button>
               <button
                 aria-label="Next token"
                 disabled={position === trace.tokens.length - 1}
                 onClick={() => setPosition(position + 1)}
               >
-                <ArrowRight size={17} />
+                Next
               </button>
             </div>
           </div>
         </section>
-        <Router trace={trace} position={position} />
+        <Router trace={trace} position={position} block={block} setBlock={setBlock} />
       </div>
       <p className="note">
         Bold text marks the prompt. The last prediction has no routing decision because generation
@@ -201,7 +231,7 @@ function Evidence() {
   return (
     <div className="evidence">
       <section>
-        <small>01 &nbsp; / &nbsp; Checkpoint selection</small>
+        <small>Checkpoint selection</small>
         <h2>More coverage changed the winner</h2>
         <p>Cross-entropy on 100 development stories. Lower is better.</p>
         <table>
@@ -235,7 +265,7 @@ function Evidence() {
         </p>
       </section>
       <section>
-        <small>02 &nbsp; / &nbsp; Separate baseline study</small>
+        <small>Separate baseline study</small>
         <h2>Dense won all three pairs</h2>
         <p>Full development cross-entropy after 200 steps on 1,000 stories.</p>
         <table>
@@ -280,12 +310,23 @@ function Demo() {
         <div className="brand">
           <Orbit size={27} /> MoE Lab
         </div>
-        <span className="badge">Recorded demo · {samples.length} samples</span>
+        <div className="row">
+          <span className="badge">Recorded demo · {samples.length} samples</span>
+          <a
+            className="source"
+            href="https://github.com/ahmedrezgui/MoE-lab"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Github size={16} /> GitHub
+          </a>
+        </div>
       </header>
       <h1>How does a token pick its experts?</h1>
       <p>
         Select a token to follow its path through a Mixture of Experts trained from scratch on
-        TinyStories.
+        TinyStories.{' '}
+        {window.location.protocol !== 'file:' && 'Copy the URL to share your selection.'}
       </p>
       <Explorer />
       <Evidence />

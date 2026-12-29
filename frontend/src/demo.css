@@ -16,7 +16,11 @@ main { width: min(1152px, 92%); margin: auto; padding-bottom: 4rem }
 header { padding: 22px 0; border-bottom: 1px solid var(--edge) }
 .brand { font-size: 21px; font-weight: 730; letter-spacing: -.7px }
 .brand svg, .evidence small { color: var(--blue) }
-.badge, .evidence small { font: bold 11px/1.5 Consolas, monospace; letter-spacing: 1.1px; text-transform: uppercase }
+.badge, .evidence small { font: bold 12px/1.5 Consolas, monospace; letter-spacing: 1.1px; text-transform: uppercase }
+.source { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; padding: 6px 0 6px 8px }
+.source:hover { text-decoration: underline }
+.prompt-picker { position: relative }
+.prompt-picker svg { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none }
 .badge { color: #225d58; background: #ddf3ec; padding: 5px 10px; border-radius: 6px }
 h1 { margin: 32px 0 8px; font-size: clamp(29px, 4vw, 48px); line-height: 1.12; letter-spacing: -.045em }
 h2 { font-size: 18px; letter-spacing: -.025em }
@@ -25,8 +29,8 @@ button, select { font: inherit; color: inherit; background: none; border: none; 
 [role=button]:focus-visible, button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #9175fa; outline-offset: 2px }
 .controls { margin: 27px 0 14px; font-size: 14px; font-weight: 600 }
 select, .tabs, .stepper button { border: 1px solid var(--edge); border-radius: 9px; background: white }
-select { padding: 9px 14px; color: var(--ink); min-width: 210px }
-.tabs { gap: 2px; padding: 3px; font-size: 13px }
+select { appearance: none; padding: 9px 36px 9px 14px; color: var(--ink); min-width: 210px }
+.tabs { gap: 2px; padding: 3px; font-size: 14px }
 .tabs button { padding: 7px 14px; border-radius: 6px; font-weight: 600 }
 .tabs button:hover, .stepper button:hover { background: #eceefa }
 .tabs [aria-pressed=true], .tabs [aria-pressed=true]:hover { background: var(--ink); color: white }
@@ -57,12 +61,12 @@ section { background: white; border: 1px solid var(--edge); border-radius: 18px;
 .node, .expert { border: 1px solid #37455f; background: #1b263e; border-radius: 9px }
 .node { padding: 14px 4px; text-align: center; overflow-wrap: anywhere; color: white; font: 18px monospace }
 .node:first-child { background: #342d71; border-color: #8a80f4 }
-.node small, .expert small { display: block; margin-top: 4px; color: #bcc9de; font: 11px 'Segoe UI', sans-serif }
+.node small, .expert small { display: block; margin-top: 4px; color: #bcc9de; font: 12px 'Segoe UI', sans-serif }
 .expert { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 12px; font-size: 14px; line-height: 1; color: #cad2e1 }
 .expert strong { font: bold 15px monospace }
 .expert[data-active=true] { border-color: #4fc5b1; background: #14363e }
-.router p { color: #bcc9de; font-size: 13px }
-.note { font-size: 13px; margin: 13px 0 32px }
+.router p { color: #bcc9de; font-size: 14px }
+.note { font-size: 14px; margin: 13px 0 32px }
 .evidence { grid-template-columns: 1fr 1fr }
 .evidence h2 { font-size: 22px; margin-top: 7px }
 .evidence p, details p { margin-top: 9px; font-size: 14px }
@@ -81,13 +85,15 @@ summary { cursor: pointer; font-weight: 600 }
 @media (max-width: 540px) {
   section { padding: 16px }
   .brand { font-size: 18px }
-  .badge { font-size: 9px; letter-spacing: .5px }
+  header .row { width: 100% }
+  .badge { font-size: 12px; letter-spacing: .3px }
   h2 { font-size: 16px }
   .router .tabs button { padding: 6px 8px }
   .diagram { grid-template-columns: 20% 1fr 43% 1fr 20% }
   .node { font-size: 14px }
-  .expert { padding: 0 5px; font-size: 12px }
+  .expert { padding: 0 5px; font-size: 13px; position: relative }
+  .expert strong { position: absolute; top: 9px; right: 5px }
   .expert strong { font-size: 12px }
-  .expert small, .node small { font-size: 10px }
+  .expert small, .node small { font-size: 12px }
   .prose { font-size: 19px }
 }

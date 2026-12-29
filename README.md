@@ -4,21 +4,23 @@ A **1.21M-parameter Mixture of Experts language model** built from scratch in Py
 Follow a token through two learned routers, inspect how the experts combine their
 outputs, and check the experiments behind the model.
 
-[Recorded demo](#try-the-recorded-demo) · [Model card](MODEL_CARD.md) · [Train and serve](TRAINING.md) · [Routing code](src/moelab/model/moe.py)
+[Open the interactive demo](https://moe-lab.woodsyhoopoe3.chatgpt.site) · [Model card](MODEL_CARD.md) · [Train and serve](TRAINING.md) · [Routing code](src/moelab/model/moe.py)
 
 **Which checkpoint performed best?** A fixed
 sample favored step 14,750. Scoring all 28,667 development targets reversed the
 ranking. The final checkpoint at step 20,000 achieved **1.8037 cross-entropy
 and 6.07 perplexity**. [Compare both checkpoints](MODEL_CARD.md#checkpoint-selection).
 
-![Recorded generation showing the token “little” routed to experts 0 and 1 with weights of 22.3% and 77.7%](assets/routing-demo.png)
+[![Recorded generation showing the token “little” routed to experts 0 and 1 with weights of 22.3% and 77.7%](assets/routing-demo.png)](https://moe-lab.woodsyhoopoe3.chatgpt.site)
 
 ## Try the recorded demo
 
-Open `demo.html` in a browser. The single file works offline and includes six
-recorded generations, the original token traces and two experiment tables.
-Select **little**, switch to **Block 2**, then change the prompt or decoding strategy.
-Use the arrow keys to step through tokens.
+[Explore the token `little`](https://moe-lab.woodsyhoopoe3.chatgpt.site/#sample=1&token=5&block=1)
+and switch to **Block 2**. Change prompts or decoding strategies, use the arrow
+keys to step through tokens and copy the URL to share your selection. The site
+replays six real generations in the browser without sending prompts to a server.
+
+### Offline copy
 
 Get the **moe-lab-offline-demo** artifact from a successful [dashboard CI run](https://github.com/ahmedrezgui/MoE-lab/actions/workflows/ci.yml)
 and unzip it, or build the file locally with Node.js 22.
