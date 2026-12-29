@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build && vite build --mode demo",
     "lint": "eslint .",
+    "test": "playwright test",
     "preview": "vite preview --host 127.0.0.1",
     "demo": "tsc -b && vite build --mode demo"
   },
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
