@@ -8,6 +8,8 @@ import torch
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from moelab.inference.routing import capture_routing, routing_result
+
 router = APIRouter()
 
 
@@ -42,63 +44,21 @@ def inspect_prompt(body: InspectRequest, request: Request):
     ids = tokenizer.encode(body.prompt)
     limit = 2048 if body.allow_long_text else model.cfg.max_seq_len
     if not body.prompt.strip() or not ids or len(ids) > limit:
-        raise HTTPException(422, f"Enter 1–{model.cfg.max_seq_len} prompt tokens.")
-    layers = {}
-    handles = []
-    tail_only = False
-
-    def capture(index):
-        def hook(module, args, logits):
-            probs = logits.detach().float().softmax(-1)
-            if tail_only:
-                probs = probs[-1:]
-            weights, selected = probs.topk(model.cfg.moe.top_k, dim=-1)
-            if model.cfg.moe.top_k > 1:
-                weights = weights / weights.sum(-1, keepdim=True)
-            layer = layers.setdefault(
-                index,
-                {
-                    "layer": index,
-                    "probabilities": [],
-                    "selected": [],
-                    "weights": [],
-                    "counts": [0] * model.cfg.moe.n_experts,
-                },
-            )
-            layer["probabilities"].extend(probs.cpu().tolist())
-            layer["selected"].extend(selected.cpu().tolist())
-            layer["weights"].extend(weights.cpu().tolist())
-            counts = torch.bincount(selected.flatten(), minlength=model.cfg.moe.n_experts)
-            layer["counts"] = [
-                a + b for a, b in zip(layer["counts"], counts.cpu().tolist(), strict=True)
-            ]
-
-        return hook
-
-    with request.app.state.lock, torch.inference_mode():
-        try:
-            if model.cfg.moe:
-                for index, block in enumerate(model.blocks):
-                    handles.append(block.ffn.router.register_forward_hook(capture(index)))
-            x = torch.tensor([ids], device=next(model.parameters()).device)
-            context = model.cfg.max_seq_len
-            model(x[:, :context])
-            # Every later token is inspected with its preceding sliding context.
-            # Retain only its own routing row, never duplicate preceding tokens.
-            tail_only = True
-            if model.cfg.moe:
-                for end in range(context + 1, len(ids) + 1):
-                    model(x[:, end - context : end])
-        finally:
-            for handle in handles:
-                handle.remove()
-    return {
-        "scope": "Re-inspection of tokenized text with causal sliding context; "
-        "not telemetry captured during generation.",
-        "text": body.prompt,
-        "tokens": [{"id": token, "text": tokenizer.decode([token])} for token in ids],
-        "layers": list(layers.values()),
-    }
+        raise HTTPException(422, f"Enter 1–{limit} prompt tokens.")
+    with request.app.state.lock, torch.inference_mode(), capture_routing(model) as layers:
+        x = torch.tensor([ids], device=next(model.parameters()).device)
+        context = model.cfg.max_seq_len
+        model(x[:, :context])
+        if model.cfg.moe:
+            for end in range(context + 1, len(ids) + 1):
+                model(x[:, end - context : end])
+    return routing_result(
+        tokenizer,
+        ids,
+        layers,
+        "Re-inspection of tokenized text with causal sliding context. "
+        "Token boundaries can differ from those used in generation.",
+    )
 
 
 @router.get("/experiments")

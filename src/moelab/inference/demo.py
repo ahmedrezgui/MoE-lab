@@ -9,6 +9,7 @@ import torch
 
 from moelab.comparison import fingerprint
 from moelab.inference.generate import generate
+from moelab.inference.routing import GENERATION_SCOPE, capture_routing, routing_result
 from moelab.tokenizer.bpe import BPETokenizer
 from moelab.training.loop import load_checkpoint
 
@@ -48,7 +49,17 @@ class DemoModel:
         }
         del saved
 
-    def complete(self, prompt, max_new_tokens=64, temperature=0.8, top_k=40, top_p=0.95, seed=42):
+    def complete(
+        self,
+        prompt,
+        max_new_tokens=64,
+        temperature=0.8,
+        top_k=40,
+        top_p=0.95,
+        seed=42,
+        *,
+        trace_routing=False,
+    ):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4096:
             raise ValueError("Enter a nonempty prompt of at most 4,096 characters.")
         if type(max_new_tokens) is not int or not 1 <= max_new_tokens <= 256:
@@ -67,7 +78,7 @@ class DemoModel:
                 f"Prompt is {len(ids)} tokens; this model accepts at most "
                 f"{self.model.cfg.max_seq_len}. Shorten the prompt."
             )
-        with self.lock:
+        with self.lock, capture_routing(self.model, trace_routing) as layers:
             rng = torch.Generator(device=self.device).manual_seed(seed)
             x = torch.tensor([ids], device=self.device)
             if self.device.type == "cuda":
@@ -88,7 +99,7 @@ class DemoModel:
             seconds = time.perf_counter() - start
             tokens = result[0].tolist()
         new = tokens[len(ids) :]
-        return {
+        output = {
             "text": self.tokenizer.decode(tokens),
             "continuation": self.tokenizer.decode(new),
             "prompt_tokens": len(ids),
@@ -104,3 +115,8 @@ class DemoModel:
                 "seed": seed,
             },
         }
+        if trace_routing:
+            output["routing"] = routing_result(
+                self.tokenizer, tokens[:-1], layers, GENERATION_SCOPE
+            )
+        return output

@@ -77,6 +77,27 @@ def test_real_prompt_routing(tmp_path, monkeypatch, top_k):
             ).status_code
             == 422
         )
+        # The trace uses the exact IDs passed to each generation forward, including
+        # the first full prompt, overlapping windows and no unused final sample.
+        windows = []
+        handle = app.state.model.register_forward_pre_hook(
+            lambda model, args: windows.append(args[0][0].tolist())
+        )
+        response = client.post(
+            "/generate",
+            json={"prompt": "a" * 31, "max_new_tokens": 5, "temperature": 0, "trace_routing": True},
+        )
+        handle.remove()
+        trace = response.json()["routing"]
+        ids = windows[0] + [window[-1] for window in windows[1:]]
+        assert len(ids) == 35
+        assert [token["id"] for token in trace["tokens"]] == ids
+        assert len(trace["layers"]) == (2 if top_k else 0)
+        prompt_layers = client.post("/inspect", json={"prompt": "a" * 31}).json()["layers"]
+        for layer in trace["layers"]:
+            assert len(layer["selected"]) == len(ids)
+            assert sum(layer["counts"]) == len(ids) * top_k
+            assert layer["probabilities"][:31] == prompt_layers[layer["layer"]]["probabilities"]
         # Hooks must not leak into generation or later requests.
         if top_k:
             assert not app.state.model.blocks[0].ffn.router._forward_hooks

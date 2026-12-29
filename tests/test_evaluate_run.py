@@ -60,3 +60,23 @@ def test_published_run_is_internally_consistent():
     assert best["step"] == report["full_stream"]["best"]["step"]
     assert best["val_ce"] < report["validation_curve"][-1]["val_ce"]
     assert final["val_ce"] < report["full_stream"]["best"]["val_ce"]
+
+
+def test_recorded_traces_match_sample_order_and_top_k_gates():
+    root = Path("reports/story-5k-20k")
+    samples = json.loads((root / "samples.json").read_text(encoding="utf-8"))
+    routing = json.loads((root / "routing.json").read_text(encoding="utf-8"))
+    assert routing["checkpoint_sha256"] == samples["checkpoint"]["checkpoint_sha256"]
+    for trace, sample in zip(routing["traces"], samples["samples"], strict=True):
+        assert sample["text"].startswith(trace["text"])
+        assert len(trace["tokens"]) == sample["prompt_tokens"] + sample["generated_tokens"] - 1
+        assert len(trace["layers"]) == 2
+        for layer in trace["layers"]:
+            assert len(layer["probabilities"]) == len(trace["tokens"])
+            probs = torch.tensor(layer["probabilities"])
+            weights, selected = probs.topk(2, dim=-1)
+            assert selected.tolist() == layer["selected"]
+            assert torch.allclose(
+                weights / weights.sum(-1, keepdim=True), torch.tensor(layer["weights"])
+            )
+            assert torch.bincount(selected.flatten(), minlength=4).tolist() == layer["counts"]

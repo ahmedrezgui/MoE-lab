@@ -12,6 +12,7 @@ from prometheus_client import Counter, Histogram, make_asgi_app
 from pydantic import BaseModel, Field
 
 from moelab.inference.generate import generate as sample
+from moelab.inference.routing import GENERATION_SCOPE, capture_routing, routing_result
 from moelab.tokenizer.bpe import BPETokenizer
 from moelab.training.loop import load_checkpoint
 
@@ -41,6 +42,7 @@ LATENCY = Histogram("moelab_request_seconds", "End-to-end request latency")
 
 
 class GenerateRequest(BaseModel):
+    trace_routing: bool = False
     prompt: str = Field(min_length=1, max_length=4096)
     max_new_tokens: int = Field(default=128, ge=1, le=1024)
     temperature: float = Field(default=0.8, ge=0.0, le=2.0)
@@ -72,7 +74,7 @@ def generate(req: GenerateRequest):
     if len(ids) > model.cfg.max_seq_len:
         raise HTTPException(422, f"Prompt exceeds {model.cfg.max_seq_len} tokens")
     REQUESTS.inc()
-    with LATENCY.time(), app.state.lock:
+    with LATENCY.time(), app.state.lock, capture_routing(model, req.trace_routing) as layers:
         x = torch.tensor([ids], device=next(model.parameters()).device)
         result = sample(
             model,
@@ -87,11 +89,16 @@ def generate(req: GenerateRequest):
     stopped_on_eos = (
         tokenizer.eos_token_id is not None and result[0, -1].item() == tokenizer.eos_token_id
     )
-    return {
-        "text": tokenizer.decode(result[0].tolist()),
+    tokens = result[0].tolist()
+    output = {
+        "text": tokenizer.decode(tokens),
         "generated_tokens": generated_tokens,
         "finish_reason": "eos" if stopped_on_eos else "length",
     }
+
+    if req.trace_routing:
+        output["routing"] = routing_result(tokenizer, tokens[:-1], layers, GENERATION_SCOPE)
+    return output
 
 
 # Workspace endpoints are additive; the existing generation contract stays stable.
