@@ -8,12 +8,12 @@ The dashboard shows the selected experts and their weights.
 
 ## Try the recorded demo
 
-[Open the demo](https://moe-lab.woodsyhoopoe3.chatgpt.site) to inspect six recorded
+[Open the demo](https://ahmedrezgui.github.io/MoE-lab/) to inspect six recorded
 story continuations. Select a word or part of a word, then switch between
 **Block 1** and **Block 2** to compare routing decisions. Copy the URL to
 share the selected example, token and block.
 
-[![The first block routes “little” to experts 0 and 1 with weights of 22.3% and 77.7%](assets/routing-demo.png)](https://moe-lab.woodsyhoopoe3.chatgpt.site/#sample=1&token=5&block=1)
+[![The first block routes “little” to experts 0 and 1 with weights of 22.3% and 77.7%](assets/routing-demo.png)](https://ahmedrezgui.github.io/MoE-lab/#sample=1&token=5&block=1)
 
 To build an offline copy, run these commands from the repository root with Node.js 22 installed.
 
